@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Scraper</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:      #0f0f0f;
+  --panel:   #1a1a1a;
+  --card:    #242424;
+  --border:  #333333;
+  --red:     #ff2d55;
+  --red-h:   #cc1f40;
+  --cyan:    #20d5c4;
+  --cyan-h:  #16b8a9;
+  --green:   #06d6a0;
+  --yellow:  #ffd166;
+  --white:   #f0f0f0;
+  --gray:    #888888;
+  --gray2:   #444444;
+  --font:    'Segoe UI', system-ui, sans-serif;
+  --mono:    'Consolas', 'Courier New', monospace;
+}
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--panel); }
+::-webkit-scrollbar-thumb { background: var(--gray2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gray); }
+
+/* ── Header ── */
+#header {
+  background: var(--panel);
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+.logo { display: flex; align-items: baseline; gap: 2px; }
+.logo-tik { font-size: 22px; font-weight: 900; color: var(--white); }
+.logo-tok { font-size: 22px; font-weight: 900; color: var(--red); }
+.logo-sub { font-size: 15px; color: var(--gray); margin-left: 6px; }
+.badge {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 18px;
+  text-align: center;
+}
+.badge-label { font-size: 9px; font-weight: 700; color: var(--gray); letter-spacing: 1px; text-transform: uppercase; }
+#lbl-count { font-size: 28px; font-weight: 900; color: var(--red); line-height: 1.1; display: block; }
+
+/* ── Chrome Bar ── */
+#chrome-bar {
+  background: var(--card);
+  height: 46px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 10px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+#chrome-dot { font-size: 11px; color: var(--gray2); transition: color .3s; }
+#chrome-dot.active { color: var(--green); }
+#lbl-chrome { font-size: 11px; color: var(--gray); flex: 1; }
+.chrome-btn {
+  font-size: 11px; font-family: var(--font);
+  border-radius: 6px; height: 28px; padding: 0 14px;
+  cursor: pointer; border: 1px solid var(--cyan);
+  background: transparent; color: var(--cyan);
+  transition: background .15s;
+}
+.chrome-btn:hover { background: rgba(32,213,196,.12); }
+.chrome-btn.primary {
+  background: var(--red); color: var(--white);
+  border-color: var(--red);
+}
+.chrome-btn.primary:hover { background: var(--red-h); border-color: var(--red-h); }
+.chrome-btn.ghost {
+  background: var(--border); color: var(--white);
+  border-color: var(--border);
+}
+.chrome-btn.ghost:hover { background: var(--gray2); }
+
+/* ── Main Area ── */
+#main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Left Panel ── */
+#left {
+  width: 320px;
+  min-width: 320px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.section-label {
+  font-size: 9px; font-weight: 700;
+  color: var(--gray2); letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 18px 20px 6px;
+}
+.field-label {
+  font-size: 11px; color: var(--gray);
+  padding: 0 20px 4px;
+}
+.divider { height: 1px; background: var(--border); margin: 10px 20px; }
+
+/* Input target */
+.input-wrap {
+  margin: 0 20px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex; align-items: center;
+  transition: border-color .2s;
+}
+.input-wrap:focus-within { border-color: var(--red); }
+.input-at { font-size: 15px; font-weight: 700; color: var(--red); padding: 0 4px 0 12px; }
+#input-target {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--white); font-size: 13px; font-family: var(--font);
+  padding: 10px 10px 10px 2px;
+}
+#input-target::placeholder { color: var(--gray2); }
+
+/* Mode buttons */
+.mode-row { display: flex; gap: 6px; margin: 0 20px 14px; flex-wrap: wrap; }
+.mode-btn {
+  flex: 1; min-width: 60px;
+  padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--card); color: var(--gray);
+  font-size: 11px; font-family: var(--font); cursor: pointer;
+  transition: all .2s; text-align: center; line-height: 1.4;
+}
+.mode-btn.active-f  { background: var(--red);  color: var(--white); border-color: var(--red);  }
+.mode-btn.active-g  { background: var(--cyan); color: #000;         border-color: var(--cyan); }
+.mode-btn.active-v  { background: #7c3aed;     color: var(--white); border-color: #7c3aed;     }
+.mode-btn.active-c  { background: #f59e0b;     color: #000;         border-color: #f59e0b;     }
+.mode-btn:hover:not(.active-f):not(.active-g):not(.active-v):not(.active-c) {
+  border-color: var(--gray); color: var(--white);
+}
+
+/* Info card */
+.info-card {
+  margin: 0 20px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.info-card .ic-label { font-size: 10px; font-weight: 700; color: var(--gray); margin-bottom: 2px; }
+.info-card .ic-val   { font-size: 9px;  color: var(--gray2); word-break: break-all; }
+.info-card .ic-val.cyan { color: var(--cyan); }
+
+/* Slider */
+.slider-card {
+  margin: 0 20px 8px;
+  background: var(--card);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+}
+.slider-card .sc-label { font-size: 10px; font-weight: 700; color: var(--gray); margin-bottom: 8px; }
+.slider-row { display: flex; align-items: center; gap: 10px; }
+input[type=range] {
+  flex: 1; height: 4px; border-radius: 2px;
+  -webkit-appearance: none; appearance: none;
+  background: var(--border); outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  border-radius: 50%; cursor: pointer;
+}
+input[type=range].red-slider::-webkit-slider-thumb { background: var(--red); }
+input[type=range].cyan-slider::-webkit-slider-thumb { background: var(--cyan); }
+.slider-val { font-size: 13px; font-weight: 700; color: var(--white); min-width: 36px; text-align: right; }
+
+/* Enrich / Top Video section */
+.enrich-card {
+  margin: 0 20px 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.switch-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.switch-label { font-size: 12px; color: var(--white); }
+.switch {
+  position: relative; width: 36px; height: 20px;
+  display: inline-block; flex-shrink: 0;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-slider {
+  position: absolute; inset: 0; background: var(--gray2);
+  border-radius: 20px; cursor: pointer; transition: .2s;
+}
+.switch-slider::before {
+  content: ''; position: absolute;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--white); left: 3px; top: 3px;
+  transition: .2s;
+}
+.switch input:checked + .switch-slider { background: var(--red); }
+.switch input:checked + .switch-slider::before { transform: translateX(16px); }
+
+.enrich-max { display: flex; align-items: center; gap: 8px; }
+.enrich-max label { font-size: 10px; color: var(--gray); }
+.enrich-max input[type=number] {
+  width: 70px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--white); font-size: 11px;
+  padding: 4px 8px; outline: none; font-family: var(--font);
+}
+.enrich-max input[type=number]:disabled { opacity: .35; cursor: not-allowed; }
+.enrich-max input[type=number]:focus { border-color: var(--red); }
+.enrich-max span { font-size: 9px; color: var(--gray2); }
+
+/* Buttons */
+.btn-area { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.btn {
+  width: 100%; padding: 0; border-radius: 10px; border: none;
+  font-family: var(--font); cursor: pointer; transition: all .15s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+#btn-start {
+  height: 50px; font-size: 13px; font-weight: 900;
+  background: var(--red); color: var(--white);
+}
+#btn-start:hover { background: var(--red-h); }
+#btn-start:disabled { background: var(--gray2); cursor: not-allowed; color: var(--gray); }
+#btn-stop {
+  height: 40px; font-size: 11px; font-weight: 700;
+  background: var(--card); color: var(--gray);
+  border: 1px solid var(--border);
+}
+#btn-stop:hover:not(:disabled) { background: var(--border); color: var(--white); }
+#btn-stop:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ── Right Panel (Log) ── */
+#right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+.log-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px 8px;
+  flex-shrink: 0;
+}
+.log-header-label { font-size: 9px; font-weight: 700; color: var(--gray2); letter-spacing: 1.5px; text-transform: uppercase; }
+.log-actions { display: flex; gap: 6px; }
+.log-btn {
+  font-size: 10px; font-family: var(--font);
+  background: var(--card); color: var(--gray);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 12px; cursor: pointer; transition: all .15s;
+}
+.log-btn:hover { background: var(--border); color: var(--white); }
+
+#log-box {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 16px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.log-entry { display: flex; gap: 8px; word-break: break-word; }
+.log-ts    { color: var(--gray2); flex-shrink: 0; }
+.log-info    { color: var(--white); }
+.log-success { color: var(--green); }
+.log-warn    { color: var(--yellow); }
+.log-error   { color: #ff6b6b; }
+.log-phase   { color: var(--cyan); font-weight: 700; }
+.log-save    { color: #a78bfa; }
+.log-wait    { color: var(--gray); }
+
+/* ── Status Bar ── */
+#status-bar {
+  background: var(--panel);
+  height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 14px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+}
+#progress-bar-wrap {
+  width: 180px; height: 6px; background: var(--border);
+  border-radius: 3px; overflow: hidden; flex-shrink: 0;
+}
+#progress-bar {
+  height: 100%; width: 0;
+  background: var(--red);
+  border-radius: 3px;
+  transition: width .3s;
+}
+#progress-bar.indeterminate {
+  width: 35%;
+  animation: indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes indeterminate {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(600%); }
+}
+#lbl-status { font-size: 11px; color: var(--gray); flex: 1; }
+
+/* ── Target input hint (mode-dependent placeholder) ── */
+.mode-hint { font-size: 9px; color: var(--gray2); padding: 0 20px 10px; margin-top: -8px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════════════════ -->
+<div id="header">
+  <div class="logo">
+    <span class="logo-tik">Tik</span><span class="logo-tok">Tok</span>
+    <span class="logo-sub">Scraper</span>
+  </div>
+  <div class="badge">
+    <span class="badge-label">Terkumpul</span>
+    <span id="lbl-count">0</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     CHROME BAR
+════════════════════════════════════════════════════════════ -->
+<div id="chrome-bar">
+  <span id="chrome-dot">●</span>
+  <span id="lbl-chrome">Chrome Debug: Belum terdeteksi</span>
+  <button class="chrome-btn" id="btn-check-chrome">⟳&nbsp; Cek</button>
+  <button class="chrome-btn primary" id="btn-launch-chrome">▲&nbsp; Buka Chrome Debug</button>
+  <span style="flex:1"></span>
+  <span id="lbl-folder" style="font-size:9px;color:var(--gray2);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+  <button class="chrome-btn ghost" id="btn-open-folder">📁 Buka</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MAIN
+════════════════════════════════════════════════════════════ -->
+<div id="main">
+
+  <!-- LEFT PANEL -->
+  <div id="left">
+
+    <div class="section-label">Konfigurasi</div>
+
+    <!-- Target -->
+    <div class="field-label">Username / URL Target</div>
+    <div class="input-wrap">
+      <span class="input-at" id="at-prefix">@</span>
+      <input type="text" id="input-target" placeholder="namaakun" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="mode-hint" id="target-hint">Username TikTok tanpa @</div>
+
+    <!-- Mode -->
+    <div class="field-label">Mode Scraping</div>
+    <div class="mode-row">
+      <button class="mode-btn active-f" data-mode="follower"  onclick="setMode('follower')">👥<br>Follower</button>
+      <button class="mode-btn"          data-mode="following" onclick="setMode('following')">➕<br>Following</button>
+      <button class="mode-btn"          data-mode="video"     onclick="setMode('video')">🎬<br>Video</button>
+      <button class="mode-btn"          data-mode="comment"   onclick="setMode('comment')">💬<br>Komentar</button>
+    </div>
+
+    <!-- Output info -->
+    <div class="info-card" style="margin-bottom:14px">
+      <div class="ic-label">📁 Folder Output</div>
+      <div class="ic-val" id="ic-folder">hasil-scrapping/</div>
+      <div class="ic-label" style="margin-top:8px">📝 Format Nama File</div>
+      <div class="ic-val cyan" id="ic-format">[ddmmyyyy]-[follower]-[username].xlsx</div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-label">Pengaturan Scroll</div>
+
+    <!-- Max Stagnant -->
+    <div class="slider-card">
+      <div class="sc-label">Max Stagnant (batas scroll stagnan)</div>
+      <div class="slider-row">
+        <input type="range" class="red-slider" id="slider-stagnant" min="5" max="60" step="1" value="20"
+               oninput="document.getElementById('lbl-stagnant').textContent=this.value">
+        <span class="slider-val" id="lbl-stagnant">20</span>
+      </div>
+    </div>
+
+    <!-- Delay -->
+    <div class="slider-card">
+      <div class="sc-label">Delay Scroll (detik)</div>
+      <div class="slider-row">
+        <input type="range" class="cyan-slider" id="slider-delay" min="1.0" max="8.0" step="0.25" value="2.5"
+               oninput="document.getElementById('lbl-delay').textContent=parseFloat(this.value).toFixed(1)+'s'">
+        <span class="slider-val" id="lbl-delay">2.5s</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-label" id="enrich-section-label">Top 5 Konten (Opsional)</div>
+
+    <!-- Enrich -->
+    <div class="enrich-card" id="enrich-card">
+      <div class="switch-row">
+        <span class="switch-label">Ambil top 5 konten per akun</span>
+        <label class="switch">
+          <input type="checkbox" id="sw-enrich" onchange="toggleEnrich()">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+      <div class="enrich-max">
+        <label>Max akun:</label>
+        <input type="number" id="input-max-enrich" placeholder="semua" min="1" disabled>
+        <span>(kosong = semua)</span>
+      </div>
+    </div>
+
+    <div class="btn-area">
+      <button class="btn" id="btn-start" onclick="startScraping()">▶&nbsp;&nbsp; MULAI SCRAPING</button>
+      <button class="btn" id="btn-stop"  onclick="stopScraping()" disabled>⏹&nbsp;&nbsp; HENTIKAN &amp; SIMPAN</button>
+    </div>
+
+  </div><!-- /left -->
+
+  <!-- RIGHT PANEL -->
+  <div id="right">
+    <div class="log-header">
+      <span class="log-header-label">Log Aktivitas</span>
+      <div class="log-actions">
+        <button class="log-btn" onclick="copyLog()">📋 Salin</button>
+        <button class="log-btn" onclick="clearLog()">🗑 Bersihkan</button>
+      </div>
+    </div>
+    <div id="log-box"></div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- STATUS BAR -->
+<div id="status-bar">
+  <div id="progress-bar-wrap">
+    <div id="progress-bar" class="indeterminate"></div>
+  </div>
+  <span id="lbl-status">Siap</span>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════════
+let currentMode = 'follower';
+let isRunning   = false;
+
+// ══════════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════════
+window.addEventListener('pywebviewready', () => {
+  loadOutputFolder();
+  checkChrome(true);
+  setInterval(() => checkChrome(true), 8000);
+  logMsg('👋  Selamat datang di TikTok Scraper!', 'phase');
+  logMsg('', 'info');
+  logMsg('   Langkah 1 →  Klik [▲ Buka Chrome Debug] di bar atas', 'info');
+  logMsg('   Langkah 2 →  Login ke TikTok di Chrome yang terbuka', 'info');
+  logMsg('   Langkah 3 →  Isi target, pilih mode, klik MULAI', 'info');
+});
+
+async function loadOutputFolder() {
+  try {
+    const folder = await window.pywebview.api.get_output_folder();
+    document.getElementById('lbl-folder').textContent = folder;
+    document.getElementById('ic-folder').textContent  = folder;
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+//  MODE
+// ══════════════════════════════════════════════════════════════
+const MODE_CLASS = { follower: 'active-f', following: 'active-g', video: 'active-v', comment: 'active-c' };
+const MODE_FORMAT = {
+  follower:  '[ddmmyyyy]-[follower]-[username].xlsx',
+  following: '[ddmmyyyy]-[following]-[username].xlsx',
+  video:     '[ddmmyyyy]-[video]-[username].xlsx',
+  comment:   '[ddmmyyyy]-[comment]-[video_id].xlsx',
+};
+const MODE_PLACEHOLDER = {
+  follower:  'namaakun',
+  following: 'namaakun',
+  video:     'namaakun',
+  comment:   'URL atau ID video',
+};
+const MODE_HINT = {
+  follower:  'Username TikTok tanpa @',
+  following: 'Username TikTok tanpa @',
+  video:     'Username profil target (ambil hingga 1000 video)',
+  comment:   'Tempel URL video atau ID numeriknya',
+};
+const MODE_AT = { follower: '@', following: '@', video: '@', comment: '' };
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.className = 'mode-btn';
+    if (b.dataset.mode === mode) b.classList.add(MODE_CLASS[mode]);
+  });
+  document.getElementById('input-target').placeholder = MODE_PLACEHOLDER[mode];
+  document.getElementById('target-hint').textContent  = MODE_HINT[mode];
+  document.getElementById('at-prefix').textContent    = MODE_AT[mode];
+  document.getElementById('ic-format').textContent    = MODE_FORMAT[mode];
+
+  // Tampilkan/sembunyikan enrich section (hanya untuk follower/following)
+  const showEnrich = (mode === 'follower' || mode === 'following');
+  document.getElementById('enrich-card').style.display         = showEnrich ? '' : 'none';
+  document.getElementById('enrich-section-label').style.display = showEnrich ? '' : 'none';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  ENRICH TOGGLE
+// ══════════════════════════════════════════════════════════════
+function toggleEnrich() {
+  const on = document.getElementById('sw-enrich').checked;
+  document.getElementById('input-max-enrich').disabled = !on;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CHROME
+// ══════════════════════════════════════════════════════════════
+async function checkChrome(silent = false) {
+  try {
+    const r = await window.pywebview.api.check_chrome();
+    onChromeStatus(r);
+    if (!silent) logMsg(r.ok ? `✅  ${r.message}` : `❌  ${r.message}`, r.ok ? 'success' : 'error');
+  } catch(e) {}
+}
+
+async function launchChrome() {
+  logMsg('🚀  Membuka Chrome Debug Mode...', 'phase');
+  try {
+    const r = await window.pywebview.api.launch_chrome();
+    logMsg(r.ok ? `✅  ${r.message}` : `❌  ${r.message}`, r.ok ? 'success' : 'error');
+    if (r.ok) setTimeout(() => checkChrome(false), 4000);
+  } catch(e) {}
+}
+
+async function openFolder() {
+  try { await window.pywebview.api.open_output_folder(); } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SCRAPING
+// ══════════════════════════════════════════════════════════════
+async function startScraping() {
+  const target = document.getElementById('input-target').value.trim().replace(/^@/, '');
+  if (!target) { logMsg('⚠️  Target tidak boleh kosong!', 'warn'); return; }
+
+  const maxEnrichVal = document.getElementById('input-max-enrich').value.trim();
+  const params = {
+    target,
+    mode        : currentMode,
+    max_stagnant: parseInt(document.getElementById('slider-stagnant').value),
+    delay       : parseFloat(document.getElementById('slider-delay').value),
+    enrich      : document.getElementById('sw-enrich').checked,
+    max_enrich  : maxEnrichVal ? parseInt(maxEnrichVal) : null,
+  };
+
+  try {
+    const r = await window.pywebview.api.start_scraping(params);
+    if (!r.ok) { logMsg(`❌  ${r.message}`, 'error'); return; }
+
+    isRunning = true;
+    document.getElementById('btn-start').disabled = true;
+    document.getElementById('btn-stop').disabled  = false;
+    document.getElementById('lbl-count').textContent = '0';
+    setProgress(-1, 'Berjalan...');
+  } catch(e) { logMsg(`❌  ${e}`, 'error'); }
+}
+
+async function stopScraping() {
+  try {
+    const r = await window.pywebview.api.stop_scraping();
+    logMsg(r.ok ? '⏹  Menghentikan... menyimpan data yang ada.' : `⚠️  ${r.message}`, r.ok ? 'warn' : 'info');
+    document.getElementById('btn-stop').disabled = true;
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+//  LOG
+// ══════════════════════════════════════════════════════════════
+function logMsg(msg, tag = 'info') {
+  const box = document.getElementById('log-box');
+  const ts  = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const el  = document.createElement('div');
+  el.className = 'log-entry';
+  el.innerHTML = `<span class="log-ts">[${ts}]</span><span class="log-${tag}">${escHtml(msg)}</span>`;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
+
+function clearLog() {
+  document.getElementById('log-box').innerHTML = '';
+}
+
+function copyLog() {
+  const lines = [...document.querySelectorAll('#log-box .log-entry')]
+    .map(el => el.textContent).join('\n');
+  navigator.clipboard.writeText(lines).then(() => {
+    document.getElementById('lbl-status').textContent = 'Log disalin ✓';
+    setTimeout(() => document.getElementById('lbl-status').textContent = 'Siap', 2000);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PROGRESS
+// ══════════════════════════════════════════════════════════════
+function setProgress(value, text = '') {
+  const bar = document.getElementById('progress-bar');
+  if (value < 0) {
+    bar.style.width = '35%';
+    bar.classList.add('indeterminate');
+  } else {
+    bar.classList.remove('indeterminate');
+    bar.style.width = Math.min(100, value * 100) + '%';
+  }
+  if (text) document.getElementById('lbl-status').textContent = text;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PYTHON → JS CALLBACKS
+// ══════════════════════════════════════════════════════════════
+window.onLogMessage = function(data) {
+  logMsg(data.msg, data.tag || 'info');
+};
+
+window.onCountUpdate = function(data) {
+  document.getElementById('lbl-count').textContent = data.value;
+};
+
+window.onProgress = function(data) {
+  setProgress(data.value, data.text || '');
+};
+
+window.onStatus = function(data) {
+  document.getElementById('lbl-status').textContent = data.text;
+};
+
+window.onChromeStatus = function(data) {
+  const dot   = document.getElementById('chrome-dot');
+  const label = document.getElementById('lbl-chrome');
+  if (data.ok) {
+    dot.classList.add('active');
+    label.textContent = `Chrome Debug: Aktif ✓ (${data.message})`;
+    label.style.color = 'var(--green)';
+  } else {
+    dot.classList.remove('active');
+    label.textContent = 'Chrome Debug: Tidak aktif';
+    label.style.color = 'var(--gray)';
+  }
+};
+
+window.onScrapingDone = function(data) {
+  isRunning = false;
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').disabled  = true;
+
+  const bar = document.getElementById('progress-bar');
+  bar.classList.remove('indeterminate');
+  bar.style.width = data.success ? '100%' : '0%';
+  bar.style.background = data.success ? 'var(--green)' : '#ff6b6b';
+  setTimeout(() => {
+    bar.style.background = 'var(--red)';
+    bar.style.width      = '0%';
+  }, 3000);
+
+  document.getElementById('lbl-status').textContent = data.success ? 'Selesai ✓' : 'Selesai';
+  if (data.success && data.file) {
+    logMsg(`🎉  SELESAI! ${data.count} item  →  ${data.file}`, 'save');
+  }
+};
+
+window.onManualClick = function(data) {
+  alert(`Klik tombol "${data.btn}" di Chrome,\nlalu tutup dialog ini untuk melanjutkan.`);
+};
+
+// ══════════════════════════════════════════════════════════════
+//  BUTTON BINDINGS (inline onclick sudah cukup, ini untuk chrome bar)
+// ══════════════════════════════════════════════════════════════
+document.getElementById('btn-check-chrome').addEventListener('click',  () => checkChrome(false));
+document.getElementById('btn-launch-chrome').addEventListener('click', launchChrome);
+document.getElementById('btn-open-folder').addEventListener('click',   openFolder);
+</script>
+</body>
+</html>
